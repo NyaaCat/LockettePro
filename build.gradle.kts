@@ -1,4 +1,4 @@
-import java.net.URI
+import java.io.File
 
 plugins {
     id("java")
@@ -53,7 +53,7 @@ publishing {
         maven {
             name = "NyaaCatCILocal"
             //local maven repository
-            url = uri("file://${System.getenv("MAVEN_DIR")}")
+            url = uri(File(System.getenv("MAVEN_DIR") ?: layout.buildDirectory.dir("maven").get().asFile.absolutePath))
         }
     }
 }
@@ -76,3 +76,4 @@ tasks {
         dependsOn("publishMavenJavaPublicationToNyaaCatCILocalRepository")
     }
 }
+
