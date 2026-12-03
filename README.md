@@ -14,7 +14,7 @@ For the newest build on main branch, click [here](https://ci.nyaacat.com/job/Loc
 - 2.9.x-1.14.4: Minecraft 1.14.4, until build 9
 
 English documentation: `README.md`  
-中文说明: `README.zh.md`
+????: `README.zh.md`
 
 ## What LockettePro does
 LockettePro protects blocks by validating ownership and access before players, hoppers, mobs, explosions, and redstone can interact with them.
@@ -64,11 +64,15 @@ Main options in `config.yml`:
 - Prefix with `-` in `lockables` to exclude a material/tag from the current set.
 - `block-item-transfer-in` / `block-item-transfer-out`: block hopper-like transfer into/out of locked containers.
 - `block-item-transfer-cooldown-ticks`: cooldown added to blocked hoppers to reduce retry spam.
+- `redstone-control-distance`: maximum Manhattan distance from a button or lever to a locked dispenser/dropper for owner/member-authorized activation (default `6`, maximum `32`).
+- `redstone-control-pass-ticks`: lifetime of the one-use authorization pass after an authorized control interaction (default `5` ticks, maximum `1200`).
 - `container-bypass-sign-tags`: tags (for example `[hopper]`) that make container transfer restrictions bypassable.
 - `everyone-signs`: tags that make access open to everyone (for example `[everyone]`).
 - `locked-container-pdc-key`: PDC key used as an external "effectively locked container" marker.
 - `permission-groups-file`: persistent file for permission groups (default `permission-groups.json`).
 - `permission-groups-autosave-seconds`: autosave interval for permission groups.
+
+Authorized button and lever use lets a player with access to a locked dispenser or dropper trigger it through nearby redstone. The distance setting checks blocks within a Manhattan radius; it does not trace arbitrary redstone wiring. Other players remain subject to the normal redstone protection.
 
 ## Player usage
 ### Sign lock workflow
@@ -170,3 +174,4 @@ For survival/RPG/adventure setups, explicitly grant PDC permissions only to role
 - PDC lock currently applies to containers only.
 - Non-container lockables remain sign-only by design.
 - Sign lock and PDC lock can coexist in the same server; container access checks prefer PDC when present.
+
