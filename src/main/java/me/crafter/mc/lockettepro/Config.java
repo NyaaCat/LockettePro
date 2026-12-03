@@ -41,6 +41,8 @@ public class Config {
     private static boolean blockitemtransferin = false;
     private static boolean blockitemtransferout = false;
     private static int blockitemtransfercooldownticks = 1200;
+    private static int redstonecontrolsearchdistance = 6;
+    private static int redstonecontrolpassticks = 5;
     private static int cachetime = 0;
     private static boolean cacheenabled = false;
     private static byte blockhopperminecart = 0;
@@ -83,6 +85,8 @@ public class Config {
         blockitemtransferin = config.getBoolean("block-item-transfer-in", false);
         blockitemtransferout = config.getBoolean("block-item-transfer-out", true);
         blockitemtransfercooldownticks = Math.max(0, config.getInt("block-item-transfer-cooldown-ticks", 1200));
+        redstonecontrolsearchdistance = Math.max(0, Math.min(32, config.getInt("redstone-control-distance", 6)));
+        redstonecontrolpassticks = Math.max(1, Math.min(1200, config.getInt("redstone-control-pass-ticks", 5)));
 
         List<String> privatestringlist = config.getStringList("private-signs");
         List<String> additionalstringlist = config.getStringList("additional-signs");
@@ -230,6 +234,8 @@ public class Config {
         config.addDefault("block-item-transfer-in", false);
         config.addDefault("block-item-transfer-out", true);
         config.addDefault("block-item-transfer-cooldown-ticks", 1200);
+        config.addDefault("redstone-control-distance", 6);
+        config.addDefault("redstone-control-pass-ticks", 5);
         config.addDefault("block-hopper-minecart", "remove");
         config.addDefault("cache-time-seconds", 0);
         config.addDefault("runtime-kv-cache-enabled", true);
@@ -331,6 +337,14 @@ public class Config {
 
     public static int getItemTransferCooldownTicks() {
         return blockitemtransfercooldownticks;
+    }
+
+    public static int getRedstoneControlSearchDistance() {
+        return redstonecontrolsearchdistance;
+    }
+
+    public static int getRedstoneControlPassTicks() {
+        return redstonecontrolpassticks;
     }
 
     public static byte getHopperMinecartAction() {
@@ -471,3 +485,4 @@ public class Config {
     }
 
 }
+
