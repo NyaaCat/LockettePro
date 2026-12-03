@@ -4,10 +4,14 @@ import com.google.common.cache.Cache;
 import com.google.common.cache.CacheBuilder;
 
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.ConcurrentHashMap;
 
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockState;
+import org.bukkit.block.BlockFace;
+import org.bukkit.Material;
 import org.bukkit.entity.Enderman;
+import org.bukkit.entity.Player;
 import org.bukkit.entity.Silverfish;
 import org.bukkit.entity.Villager;
 import org.bukkit.entity.Wither;
@@ -20,13 +24,22 @@ import org.bukkit.event.block.BlockExplodeEvent;
 import org.bukkit.event.block.BlockPistonExtendEvent;
 import org.bukkit.event.block.BlockPistonRetractEvent;
 import org.bukkit.event.block.BlockRedstoneEvent;
+import org.bukkit.event.block.Action;
 import org.bukkit.event.entity.EntityChangeBlockEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.entity.EntityInteractEvent;
 import org.bukkit.event.world.ChunkLoadEvent;
 import org.bukkit.event.world.StructureGrowEvent;
+import org.bukkit.event.player.PlayerInteractEvent;
+
+import java.util.Map;
+import java.util.UUID;
 
 public class BlockEnvironmentListener implements Listener {
+    private static final Map<String, AuthorizedDispense> authorizedDispenses = new ConcurrentHashMap<>();
+
+    private record AuthorizedDispense(UUID playerId) {}
+
     private static final Cache<String, Boolean> redstoneDispenseLockCache = CacheBuilder.newBuilder()
             .maximumSize(4096)
             .expireAfterWrite(100, TimeUnit.MILLISECONDS)
@@ -86,18 +99,71 @@ public class BlockEnvironmentListener implements Listener {
     @EventHandler(priority = EventPriority.HIGH)
     public void onBlockRedstoneChange(BlockRedstoneEvent event) {
         if (Config.isProtectionExempted("redstone")) return;
+        if (isDispenserOrDropper(event.getBlock()) && hasValidAuthorizationPass(event.getBlock())) return;
         if (LocketteProAPI.isProtected(event.getBlock())) {
             event.setNewCurrent(event.getOldCurrent());
         }
     }
 
     // Prevent redstone-triggered dispensing from protected dispenser/dropper
+    // A nearby button or lever interaction carries the player identity. Grant a short,
+    // block-specific pass only when that player has write/use access to the locked container.
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onPlayerUseRedstoneControl(PlayerInteractEvent event) {
+        if (event.getAction() != Action.RIGHT_CLICK_BLOCK || event.getClickedBlock() == null) return;
+        if (Config.isProtectionExempted("redstone")) return;
+
+        Block control = event.getClickedBlock();
+        Material type = control.getType();
+        String name = type.name();
+        if (!(type == Material.LEVER || name.endsWith("_BUTTON"))) return;
+
+        Player player = event.getPlayer();
+        // Search the configured Manhattan radius around the control. This supports
+        // compact redstone layouts without tracing arbitrary circuits across the world.
+        int radius = Config.getRedstoneControlSearchDistance();
+        for (int dx = -radius; dx <= radius; dx++) {
+            for (int dy = -radius; dy <= radius; dy++) {
+                int remaining = radius - Math.abs(dx) - Math.abs(dy);
+                if (remaining < 0) continue;
+                for (int dz = -remaining; dz <= remaining; dz++) {
+                    authorizeNearbyContainer(control.getRelative(dx, dy, dz), player);
+                }
+            }
+        }
+    }
+
+    private static void authorizeNearbyContainer(Block candidate, Player player) {
+        if (!isDispenserOrDropper(candidate) || !LocketteProAPI.isContainerRedstoneEffectivelyLocked(candidate)) return;
+        if (LocketteProAPI.isUser(candidate, player)) {
+            String key = blockKey(candidate);
+            AuthorizedDispense pass = new AuthorizedDispense(player.getUniqueId());
+            authorizedDispenses.put(key, pass);
+            CompatibleScheduler.runTaskLater(LockettePro.getPlugin(), candidate.getLocation(),
+                    () -> authorizedDispenses.remove(key, pass), Config.getRedstoneControlPassTicks());
+        }
+    }
+
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onBlockDispense(BlockDispenseEvent event) {
         if (Config.isProtectionExempted("redstone")) return;
+        AuthorizedDispense pass = authorizedDispenses.remove(blockKey(event.getBlock()));
+        if (pass != null && pass.expiresAtMillis() >= System.currentTimeMillis()) return;
         if (isRedstoneDispenseLocked(event.getBlock())) {
             event.setCancelled(true);
         }
+    }
+
+    private static boolean isDispenserOrDropper(Block block) {
+        return block.getType() == Material.DISPENSER || block.getType() == Material.DROPPER;
+    }
+
+    private static String blockKey(Block block) {
+        return block.getWorld().getUID() + ":" + block.getX() + ":" + block.getY() + ":" + block.getZ();
+    }
+
+    private static boolean hasValidAuthorizationPass(Block block) {
+        return authorizedDispenses.containsKey(blockKey(block));
     }
 
     private boolean isRedstoneDispenseLocked(Block block) {
@@ -153,3 +219,4 @@ public class BlockEnvironmentListener implements Listener {
     }
 
 }
+
