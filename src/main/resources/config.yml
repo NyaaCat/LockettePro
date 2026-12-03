@@ -13,6 +13,10 @@ block-item-transfer-in: false
 block-item-transfer-out: true
 # Cooldown (ticks) for hopper retry when transfer is blocked by a lock.
 block-item-transfer-cooldown-ticks: 1200
+# Maximum Manhattan distance (blocks) from a button/lever to an authorized dispenser/dropper.
+redstone-control-distance: 6
+# Lifetime (server ticks) of an authorized redstone dispense pass.
+redstone-control-pass-ticks: 5
 block-hopper-minecart: remove
 cache-time-seconds: 0
 runtime-kv-cache-enabled: true
@@ -69,3 +73,4 @@ lockables:
 - LECTERN
 protection-exempt:
 - nothing
+
